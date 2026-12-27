@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Object Detection</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="shell">
+        <nav class="topbar" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="VisionLab home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="3"/></svg>
+                </span>
+                <span>Obj <span>Detect</span></span>
+            </a>
+            <span class="status"><i></i> YOLOv8 Ready</span>
+        </nav>
+
+        <section class="workspace">
+            <header class="intro">
+                <p class="eyebrow">AI OBJECT DETECTION</p>
+                <h1>See what is in <span>your image.</span></h1>
+                <p>Upload a photo and let YOLO identify objects with instant confidence scores.</p>
+            </header>
+
+            <div class="grid">
+                <section class="card upload-card">
+                    <div class="card-heading">
+                        <div>
+                            <span class="step">01</span>
+                            <h2>Upload image</h2>
+                        </div>
+                        <span class="format">PNG · JPG · WEBP</span>
+                    </div>
+
+                    <form id="upload-form" method="POST" enctype="multipart/form-data">
+                        <label class="dropzone" id="dropzone" for="image">
+                            <input type="file" id="image" name="image" accept="image/*" required>
+                            <span class="upload-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+                            </span>
+                            <strong id="drop-title">Drop your image here</strong>
+                            <span id="drop-copy">or <u>browse files</u> from your device</span>
+                        </label>
+
+                        <div class="preview" id="preview" hidden>
+                            <img id="preview-image" alt="Selected image preview">
+                            <button type="button" class="remove-button" id="remove-image" aria-label="Remove image">
+                                <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                            </button>
+                        </div>
+
+                        {% if error %}
+                        <div class="error" role="alert">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/></svg>
+                            {{ error }}
+                        </div>
+                        {% endif %}
+
+                        <button class="detect-button" type="submit" id="detect-button">
+                            <span>Detect objects</span>
+                            <svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
+                        </button>
+                    </form>
+                </section>
+
+                <section class="card result-card">
+                    <div class="card-heading">
+                        <div>
+                            <span class="step">02</span>
+                            <h2>Detection result</h2>
+                        </div>
+                        {% if result_image %}
+                        <span class="done"><i></i> Complete</span>
+                        {% else %}
+                        <span class="waiting">Waiting for image</span>
+                        {% endif %}
+                    </div>
+
+                    {% if result_image %}
+                    <div class="result">
+                        <div class="result-image-wrap">
+                            <img src="{{ url_for('results', filename=result_image) }}" class="result-image" alt="YOLO detection result">
+                        </div>
+
+                        <div class="detections-heading">
+                            <h3>Detected objects</h3>
+                            <span>{{ detections|length if detections else 0 }} found</span>
+                        </div>
+
+                        {% if detections %}
+                        <div class="detections">
+                            {% for detection in detections %}
+                            <div class="detection">
+                                <span class="object-dot"></span>
+                                <span class="object-name">{{ detection.name }}</span>
+                                <div class="confidence">
+                                    <div class="confidence-track"><i style="width: {{ detection.confidence }}%"></i></div>
+                                    <strong>{{ detection.confidence }}%</strong>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="empty-detections">No objects detected in this image.</div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state">
+                        <div class="empty-visual" aria-hidden="true">
+                            <span class="scan-line"></span>
+                            <svg viewBox="0 0 64 64"><path d="M20 14h-6v6M44 14h6v6M50 44v6h-6M20 50h-6v-6"/><rect x="22" y="22" width="20" height="20" rx="3"/><circle cx="32" cy="32" r="4"/></svg>
+                        </div>
+                        <h3>Your result will appear here</h3>
+                        <p>Upload an image to start detecting objects.</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const input = document.getElementById('image');
+        const dropzone = document.getElementById('dropzone');
+        const preview = document.getElementById('preview');
+        const previewImage = document.getElementById('preview-image');
+        const removeButton = document.getElementById('remove-image');
+        const form = document.getElementById('upload-form');
+        const detectButton = document.getElementById('detect-button');
+
+        function showPreview(file) {
+            if (!file || !file.type.startsWith('image/')) return;
+            previewImage.src = URL.createObjectURL(file);
+            preview.hidden = false;
+            dropzone.hidden = true;
+        }
+
+        input.addEventListener('change', () => showPreview(input.files[0]));
+
+        removeButton.addEventListener('click', () => {
+            input.value = '';
+            preview.hidden = true;
+            dropzone.hidden = false;
+            previewImage.removeAttribute('src');
+        });
+
+        ['dragenter', 'dragover'].forEach(name => {
+            dropzone.addEventListener(name, event => {
+                event.preventDefault();
+                dropzone.classList.add('dragging');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(name => {
+            dropzone.addEventListener(name, event => {
+                event.preventDefault();
+                dropzone.classList.remove('dragging');
+            });
+        });
+
+        dropzone.addEventListener('drop', event => {
+            event.preventDefault();
+            const file = event.dataTransfer.files[0];
+            if (!file) return;
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+            showPreview(file);
+        });
+
+        form.addEventListener('submit', () => {
+            if (!input.files.length) return;
+            detectButton.disabled = true;
+            detectButton.classList.add('loading');
+            detectButton.querySelector('span').textContent = 'Analyzing image';
+        });
+    </script>
+</body>
+</html>
